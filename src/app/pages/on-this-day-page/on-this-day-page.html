@@ -1,0 +1,100 @@
+<main class="page">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Neste dia</p>
+      <h1>{{ formatLongDate(date()) }} na história</h1>
+      <p class="hero__text">
+        Eventos históricos selecionados pela Wikipédia em português para este dia do ano. Filtre por
+        época, busque por palavra-chave e abra os artigos relacionados.
+      </p>
+    </div>
+    <form class="date-picker" (ngSubmit)="applyDate()" aria-label="Selecionar data">
+      <button type="button" class="btn btn--ghost" (click)="previousDay()" aria-label="Dia anterior">‹</button>
+      <label class="field">
+        <span>Data</span>
+        <input type="date" [formControl]="dateControl" (change)="applyDate()" />
+      </label>
+      <button type="button" class="btn btn--ghost" (click)="nextDay()" aria-label="Próximo dia">›</button>
+    </form>
+  </section>
+
+  <section class="panel toolbar" aria-label="Filtros">
+    <label class="field field--grow">
+      <span>Buscar evento</span>
+      <input type="search" placeholder="Ex.: Brasil, guerra, nascimento…" [formControl]="searchControl" />
+    </label>
+    <label class="field">
+      <span>Época</span>
+      <select [formControl]="eraControl">
+        <option value="">Todas as épocas</option>
+        <option value="ac">Antes de Cristo</option>
+        <option value="antiga">Ano 1 a 1499</option>
+        <option value="moderna">1500 a 1899</option>
+        <option value="recente">1900 em diante</option>
+      </select>
+    </label>
+    <p class="toolbar__count" aria-live="polite">
+      {{ visible().length }} de {{ events().length }} eventos
+      @if (oldest() !== null) {
+        · mais antigo: {{ yearLabel(oldest()) }}
+      }
+    </p>
+  </section>
+
+  @if (loading()) {
+    <section class="panel state" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>Carregando eventos…</p>
+    </section>
+  } @else if (error(); as message) {
+    <section class="panel state state--error" role="alert">
+      <p>{{ message }}</p>
+      <button type="button" class="btn" (click)="load()">Tentar novamente</button>
+    </section>
+  } @else if (events().length === 0) {
+    <section class="panel state"><p>Nenhum evento listado para esta data.</p></section>
+  } @else if (visible().length === 0) {
+    <section class="panel state"><p>Nenhum evento corresponde aos filtros.</p></section>
+  } @else {
+    <div class="layout">
+      <ol class="events">
+        @for (event of visible(); track event.text) {
+          <li>
+            <button
+              type="button"
+              class="event"
+              [class.is-selected]="selected() === event"
+              (click)="select(event)"
+              [attr.aria-pressed]="selected() === event"
+            >
+              <span class="event__year">{{ yearLabel(event.year) }}</span>
+              <span class="event__text">{{ event.text }}</span>
+            </button>
+          </li>
+        }
+      </ol>
+      <aside class="panel detail" aria-live="polite">
+        @if (selected(); as event) {
+          <p class="eyebrow">Evento selecionado</p>
+          <h2>{{ yearLabel(event.year) }}</h2>
+          <p>{{ event.text }}</p>
+          @if (event.pages.length) {
+            <h3>Artigos relacionados</h3>
+            <ul class="related">
+              @for (page of event.pages; track page.title) {
+                <li>
+                  @if (page.thumbnail) {
+                    <img [src]="page.thumbnail" alt="" loading="lazy" />
+                  }
+                  <a [href]="page.url" target="_blank" rel="noopener">{{ page.title }}</a>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <p>Selecione um evento para ver os artigos relacionados.</p>
+        }
+      </aside>
+    </div>
+  }
+</main>

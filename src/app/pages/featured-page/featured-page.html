@@ -1,0 +1,210 @@
+<main class="page">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Wikimedia REST API · Wikipédia em português</p>
+      <h1>Destaques de {{ formatLongDate(date()) }}</h1>
+      <p class="hero__text">
+        Artigo em destaque, artigos mais lidos, imagem do dia e eventos de “Neste dia”. Escolha outra
+        data para revisitar os destaques anteriores.
+      </p>
+    </div>
+    <form class="date-picker" (ngSubmit)="applyDate()" aria-label="Selecionar data">
+      <button type="button" class="btn btn--ghost" (click)="previousDay()" aria-label="Dia anterior">
+        ‹
+      </button>
+      <label class="field">
+        <span>Data</span>
+        <input type="date" [formControl]="dateControl" [max]="today" (change)="applyDate()" />
+      </label>
+      <button
+        type="button"
+        class="btn btn--ghost"
+        (click)="nextDay()"
+        [disabled]="!canGoNext()"
+        aria-label="Próximo dia"
+      >
+        ›
+      </button>
+      <button type="button" class="btn" (click)="goToday()" [disabled]="isToday()">Hoje</button>
+    </form>
+  </section>
+
+  @if (loading()) {
+    <section class="panel state" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>Carregando destaques de {{ formatShortDate(date()) }}…</p>
+    </section>
+  } @else if (error(); as message) {
+    <section class="panel state state--error" role="alert">
+      <p>{{ message }}</p>
+      <button type="button" class="btn" (click)="load()">Tentar novamente</button>
+    </section>
+  } @else if (day(); as data) {
+    <section class="stats" aria-label="Resumo do dia">
+      <div class="stat">
+        <span class="stat__value">{{ mostRead().length }}</span>
+        <span class="stat__label">artigos mais lidos</span>
+      </div>
+      <div class="stat">
+        <span class="stat__value">{{ formatNumber(totalViews()) }}</span>
+        <span class="stat__label">visualizações somadas</span>
+      </div>
+      <div class="stat">
+        <span class="stat__value">{{ data.onThisDay.length }}</span>
+        <span class="stat__label">eventos em “Neste dia”</span>
+      </div>
+      <div class="stat">
+        <span class="stat__value">{{ formatShortDate(data.mostReadDate) || '—' }}</span>
+        <span class="stat__label">data das estatísticas de leitura</span>
+      </div>
+    </section>
+
+    <div class="grid">
+      <div class="grid__main">
+        <section class="panel featured" aria-labelledby="destaque-titulo">
+          <p class="eyebrow">Artigo em destaque</p>
+          @if (featured(); as article) {
+            <div class="featured__body">
+              @if (article.thumbnail) {
+                <img
+                  class="featured__img"
+                  [src]="article.thumbnail"
+                  [alt]="'Imagem do artigo ' + article.title"
+                  loading="lazy"
+                />
+              }
+              <div>
+                <h2 id="destaque-titulo">
+                  <a [href]="article.url" target="_blank" rel="noopener">{{ article.title }}</a>
+                </h2>
+                @if (article.description) {
+                  <p class="muted">{{ article.description }}</p>
+                }
+                <p class="featured__extract">{{ article.extract }}</p>
+                @if (featuredFromListing()) {
+                  <p class="note">
+                    Na Wikipédia em português o artigo em destaque muda a cada semana e não vem no
+                    feed diário; ele é obtido da listagem semanal da página principal.
+                  </p>
+                }
+              </div>
+            </div>
+          } @else {
+            <h2 id="destaque-titulo">Artigo em destaque indisponível</h2>
+            <p class="muted">Não há artigo em destaque registrado para a semana desta data.</p>
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="mais-lidos-titulo">
+          <div class="panel__head">
+            <div>
+              <p class="eyebrow">Mais lidos</p>
+              <h2 id="mais-lidos-titulo">Artigos mais lidos</h2>
+            </div>
+            <div class="filters">
+              <label class="field field--grow">
+                <span class="sr-only">Buscar nos mais lidos</span>
+                <input
+                  type="search"
+                  placeholder="Buscar nos mais lidos…"
+                  [formControl]="searchControl"
+                />
+              </label>
+              <label class="check">
+                <input type="checkbox" [formControl]="hideAdultControl" />
+                Ocultar conteúdo adulto
+              </label>
+            </div>
+          </div>
+
+          @if (hiddenAdultCount() > 0) {
+            <p class="note">
+              {{ hiddenAdultCount() }}
+              {{ hiddenAdultCount() === 1 ? 'artigo ocultado' : 'artigos ocultados' }} pelo filtro de
+              conteúdo adulto.
+            </p>
+          }
+
+          @if (mostRead().length === 0) {
+            <p class="empty">Nenhum artigo mais lido disponível para esta data.</p>
+          } @else if (filteredMostRead().length === 0) {
+            <p class="empty">
+              Nenhum artigo encontrado para “{{ term() }}”.
+              <button type="button" class="link" (click)="clearSearch()">Limpar busca</button>
+            </p>
+          } @else {
+            <ol class="mostread">
+              @for (item of visibleMostRead(); track item.title) {
+                <li class="mostread__item">
+                  <span class="mostread__rank">{{ item.rank }}º</span>
+                  @if (item.thumbnail) {
+                    <img [src]="item.thumbnail" alt="" loading="lazy" class="mostread__thumb" />
+                  } @else {
+                    <span class="mostread__thumb mostread__thumb--empty" aria-hidden="true">W</span>
+                  }
+                  <div class="mostread__info">
+                    <a [href]="item.url" target="_blank" rel="noopener">{{ item.title }}</a>
+                    @if (item.description) {
+                      <small>{{ item.description }}</small>
+                    }
+                  </div>
+                  <span class="mostread__views">{{ formatNumber(item.views) }} <small>views</small></span>
+                </li>
+              }
+            </ol>
+            @if (filteredMostRead().length > 10) {
+              <button type="button" class="btn btn--ghost" (click)="toggleShowAll()">
+                {{ showAll() ? 'Mostrar apenas os 10 primeiros' : 'Mostrar todos (' + filteredMostRead().length + ')' }}
+              </button>
+            }
+          }
+        </section>
+      </div>
+
+      <aside class="grid__side">
+        <section class="panel picture" aria-labelledby="imagem-titulo">
+          <p class="eyebrow">Imagem do dia</p>
+          <h2 id="imagem-titulo">Imagem do dia</h2>
+          @if (data.image; as picture) {
+            <a [href]="picture.filePage || picture.full" target="_blank" rel="noopener">
+              <img [src]="picture.thumbnail" [alt]="picture.description || picture.title" />
+            </a>
+            @if (picture.description) {
+              <p>{{ picture.description }}</p>
+            }
+            <dl class="meta">
+              <div>
+                <dt>Autor</dt>
+                <dd>{{ picture.artist }}</dd>
+              </div>
+              <div>
+                <dt>Licença</dt>
+                <dd>{{ picture.license }}</dd>
+              </div>
+            </dl>
+          } @else {
+            <p class="empty">Imagem do dia indisponível para esta data.</p>
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="nestedia-titulo">
+          <p class="eyebrow">Neste dia</p>
+          <h2 id="nestedia-titulo">Aconteceu neste dia</h2>
+          @if (data.onThisDay.length) {
+            <ul class="timeline">
+              @for (event of data.onThisDay; track event.text) {
+                <li>
+                  <span class="timeline__year">{{ event.year ?? '—' }}</span>
+                  <span>{{ event.text }}</span>
+                </li>
+              }
+            </ul>
+            <a class="btn btn--ghost" routerLink="/neste-dia">Ver linha do tempo completa</a>
+          } @else {
+            <p class="empty">Nenhum evento listado para esta data.</p>
+          }
+        </section>
+      </aside>
+    </div>
+  }
+</main>
